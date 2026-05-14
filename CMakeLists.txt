@@ -26,7 +26,30 @@ if(WIN32)
         src/window/WindowsWindowManager.cpp
         src/window/WindowsWindowManager.h
     )
+
+    if(MSVC)
+        enable_language(RC)
+        list(APPEND PROJECT_SOURCES resources/branding/app.rc)
+    else()
+        get_filename_component(_mingw_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        file(TO_NATIVE_PATH "${_mingw_bin}" _mingw_bin_native)
+        set(_app_rc "${CMAKE_CURRENT_SOURCE_DIR}/resources/branding/app.rc")
+        set(_ico "${CMAKE_CURRENT_SOURCE_DIR}/resources/branding/app.ico")
+        set(_rc_obj "${CMAKE_CURRENT_BINARY_DIR}/QtTrayManager_app.rc.obj")
+        add_custom_command(
+            OUTPUT "${_rc_obj}"
+            COMMAND "${CMAKE_COMMAND}" -E env "PATH=${_mingw_bin_native}\;$ENV{PATH}"
+                    "${_mingw_bin}/windres.exe"
+                    "-i" "${_app_rc}"
+                    "-o" "${_rc_obj}"
+            DEPENDS "${_app_rc}" "${_ico}"
+            COMMENT "Compile Windows executable icon resource"
+            VERBATIM)
+        list(APPEND PROJECT_SOURCES "${_rc_obj}")
+    endif()
 endif()
+
+list(APPEND PROJECT_SOURCES resources/app_resources.qrc)
 
 qt_add_executable(QtTrayManager
     WIN32
@@ -85,6 +108,12 @@ if(WIN32)
     set(CPACK_NSIS_INSTALL_ROOT "$PROGRAMFILES64")
     set(CPACK_NSIS_MANIFEST_DPI_AWARE ON)
 
+    set(_brand_icon "${CMAKE_CURRENT_SOURCE_DIR}/resources/branding/app.ico")
+    if(EXISTS "${_brand_icon}")
+        set(CPACK_NSIS_MUI_ICON "${_brand_icon}")
+        set(CPACK_NSIS_MUI_UNIICON "${_brand_icon}")
+    endif()
+
     # Optional MSI via WiX v3 (candle/light); append only when installed.
     if(DEFINED ENV{WIX} AND NOT CPACK_WIX_ROOT)
         file(TO_CMAKE_PATH "$ENV{WIX}" CPACK_WIX_ROOT)
@@ -99,6 +128,9 @@ if(WIN32)
     if(CPACK_WIX_ROOT)
         list(APPEND CPACK_GENERATOR "WIX")
         set(CPACK_WIX_UPGRADE_GUID "E8F4B3D2-1C90-4E7A-B9D6-3F2E8A1B7C4D")
+        if(EXISTS "${_brand_icon}")
+            set(CPACK_WIX_PRODUCT_ICON "${_brand_icon}")
+        endif()
     endif()
 endif()
 

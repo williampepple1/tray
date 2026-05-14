@@ -1,12 +1,14 @@
 #include "TrayController.h"
 
 #include <QApplication>
+#include <QIcon>
 #include <QMessageBox>
 #include <QSystemTrayIcon>
 
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/tray_icon.png")));
     QApplication::setApplicationName(QStringLiteral("Qt Tray Manager"));
     QApplication::setOrganizationName(QStringLiteral("TrayManager"));
     QApplication::setQuitOnLastWindowClosed(false);

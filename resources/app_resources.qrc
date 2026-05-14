@@ -1,0 +1,5 @@
+<RCC version="1.0">
+    <qresource prefix="/icons">
+        <file alias="tray_icon.png">branding/tray_icon.png</file>
+    </qresource>
+</RCC>

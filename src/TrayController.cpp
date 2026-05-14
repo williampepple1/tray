@@ -37,11 +37,21 @@ QString displayName(const AppWindowInfo &window)
     return QStringLiteral("%1 (%2)").arg(window.title, window.processName);
 }
 
+QIcon trayIcon()
+{
+    const QIcon branded(QStringLiteral(":/icons/tray_icon.png"));
+    if (!branded.isNull()) {
+        return branded;
+    }
+
+    return QApplication::style()->standardIcon(QStyle::SP_ComputerIcon);
+}
+
 } // namespace
 
 TrayController::TrayController(QObject *parent)
     : QObject(parent)
-    , m_trayIcon(QApplication::style()->standardIcon(QStyle::SP_ComputerIcon), this)
+    , m_trayIcon(trayIcon(), this)
     , m_windowManager(createWindowManager())
 {
     m_trayIcon.setToolTip(QApplication::applicationName());
