@@ -10,6 +10,7 @@
 #include <memory>
 
 class QAction;
+class MainWindow;
 
 class TrayController final : public QObject
 {
@@ -21,6 +22,12 @@ public:
 
     void show();
 
+    /** Used by native session handlers to release windows without quitting. */
+    void restoreManagedWindowsToTaskbar();
+
+public slots:
+    void showMainWindow();
+
 private:
     void addWindow();
     void restoreWindow(std::uintptr_t windowId);
@@ -28,10 +35,12 @@ private:
     void restoreAll();
     void quit();
     void rebuildMenu();
+    void syncMainWindow();
     void showUnsupportedMessage();
 
     QSystemTrayIcon m_trayIcon;
     QMenu m_menu;
     std::unique_ptr<WindowManager> m_windowManager;
     QVector<AppWindowInfo> m_hiddenWindows;
+    std::unique_ptr<MainWindow> m_mainWindow;
 };

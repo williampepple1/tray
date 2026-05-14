@@ -1,5 +1,6 @@
 #include "TrayController.h"
 
+#include "MainWindow.h"
 #include "WindowPickerDialog.h"
 
 #ifdef Q_OS_WIN
@@ -54,12 +55,24 @@ TrayController::TrayController(QObject *parent)
     , m_trayIcon(trayIcon(), this)
     , m_windowManager(createWindowManager())
 {
+    m_mainWindow = std::make_unique<MainWindow>();
+    m_mainWindow->setWindowManager(m_windowManager.get());
+    connect(m_mainWindow.get(), &MainWindow::addApplicationRequested, this, &TrayController::addWindow);
+    connect(m_mainWindow.get(), &MainWindow::showApplicationRequested, this, [this](quintptr windowId) {
+        bringWindowToFront(static_cast<std::uintptr_t>(windowId));
+    });
+    connect(m_mainWindow.get(), &MainWindow::restoreApplicationRequested, this, [this](quintptr windowId) {
+        restoreWindow(static_cast<std::uintptr_t>(windowId));
+    });
+    connect(m_mainWindow.get(), &MainWindow::restoreAllRequested, this, &TrayController::restoreAll);
+    connect(m_mainWindow.get(), &MainWindow::quitRequested, this, &TrayController::quit);
+
     m_trayIcon.setToolTip(QApplication::applicationName());
     m_trayIcon.setContextMenu(&m_menu);
 
     connect(&m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
-        if (reason == QSystemTrayIcon::Trigger) {
-            addWindow();
+        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+            showMainWindow();
         }
     });
 
@@ -83,6 +96,20 @@ void TrayController::show()
     }
 }
 
+void TrayController::showMainWindow()
+{
+    m_mainWindow->setWindowManager(m_windowManager.get());
+    m_mainWindow->setHiddenWindows(m_hiddenWindows);
+    m_mainWindow->show();
+    m_mainWindow->raise();
+    m_mainWindow->activateWindow();
+}
+
+void TrayController::restoreManagedWindowsToTaskbar()
+{
+    restoreAll();
+}
+
 void TrayController::addWindow()
 {
     if (!m_windowManager->isSupported()) {
@@ -90,14 +117,14 @@ void TrayController::addWindow()
         return;
     }
 
-    const auto selectedWindow = WindowPickerDialog::selectWindow(m_windowManager.get());
+    const auto selectedWindow = WindowPickerDialog::selectWindow(m_windowManager.get(), m_mainWindow.get());
     if (!selectedWindow.has_value()) {
         return;
     }
 
     const AppWindowInfo window = selectedWindow.value();
     if (!m_windowManager->hideFromTaskbar(window.id)) {
-        QMessageBox::warning(nullptr,
+        QMessageBox::warning(m_mainWindow.get(),
                              QApplication::applicationName(),
                              QStringLiteral("Could not hide the selected window from the taskbar."));
         return;
@@ -146,9 +173,20 @@ void TrayController::quit()
     QApplication::quit();
 }
 
+void TrayController::syncMainWindow()
+{
+    m_mainWindow->setWindowManager(m_windowManager.get());
+    m_mainWindow->setHiddenWindows(m_hiddenWindows);
+}
+
 void TrayController::rebuildMenu()
 {
     m_menu.clear();
+
+    QAction *openAction = m_menu.addAction(QStringLiteral("Open Qt Tray Manager"));
+    connect(openAction, &QAction::triggered, this, &TrayController::showMainWindow);
+
+    m_menu.addSeparator();
 
     QAction *addAction = m_menu.addAction(QStringLiteral("Add open app to tray..."));
     connect(addAction, &QAction::triggered, this, &TrayController::addWindow);
@@ -184,9 +222,11 @@ void TrayController::rebuildMenu()
     m_menu.addSeparator();
     QAction *quitAction = m_menu.addAction(QStringLiteral("Quit"));
     connect(quitAction, &QAction::triggered, this, &TrayController::quit);
+
+    syncMainWindow();
 }
 
 void TrayController::showUnsupportedMessage()
 {
-    QMessageBox::information(nullptr, QApplication::applicationName(), m_windowManager->supportMessage());
+    QMessageBox::information(m_mainWindow.get(), QApplication::applicationName(), m_windowManager->supportMessage());
 }

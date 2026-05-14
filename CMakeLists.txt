@@ -13,6 +13,8 @@ include(GNUInstallDirs)
 
 set(PROJECT_SOURCES
     src/main.cpp
+    src/MainWindow.cpp
+    src/MainWindow.h
     src/TrayController.cpp
     src/TrayController.h
     src/WindowPickerDialog.cpp

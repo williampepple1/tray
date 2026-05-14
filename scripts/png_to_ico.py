@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Embed a PNG inside a Windows Vista-style ICO (single image)."""
+"""Build a Windows .ico from a PNG.
+
+Prefers Pillow so the ICO contains classic BMP-encoded frames (works with NSIS MUI).
+Falls back to a Vista-style PNG-in-ICO container if Pillow is missing (Explorer/Qt OK;
+some NSIS builds reject it).
+"""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +20,7 @@ def png_dimensions(data: bytes) -> tuple[int, int]:
     return width, height
 
 
-def png_to_ico(png_path: str, ico_path: str) -> None:
+def png_to_ico_vista_embed(png_path: str, ico_path: str) -> None:
     with open(png_path, "rb") as f:
         png = f.read()
 
@@ -33,14 +38,35 @@ def png_to_ico(png_path: str, ico_path: str) -> None:
         f.write(png)
 
 
+def png_to_ico_pillow(png_path: str, ico_path: str) -> None:
+    from PIL import Image
+
+    with Image.open(png_path) as im:
+        rgba = im.convert("RGBA")
+        sizes = [(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (24, 24), (16, 16)]
+        rgba.save(ico_path, format="ICO", sizes=sizes)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("png")
     parser.add_argument("ico")
     args = parser.parse_args()
+
     try:
-        png_to_ico(args.png, args.ico)
+        try:
+            png_to_ico_pillow(args.png, args.ico)
+        except ImportError:
+            print(
+                "Pillow not installed; writing PNG-in-ICO (may break NSIS MUI). "
+                "Install with: python -m pip install Pillow",
+                file=sys.stderr,
+            )
+            png_to_ico_vista_embed(args.png, args.ico)
     except OSError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
     return 0
